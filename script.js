@@ -4306,35 +4306,29 @@ function printNewPatrak4() { if(!isCenterPaid(centerCode)){ openPayModal(); retu
 
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 
-// ફૂટર પર ફટાફટ 5 વાર ક્લિક કરવાથી Admin Panel ખૂલશે
+// ફૂટર પર 5 વાર ટચ કરવાથી સીધું Admin Panel ખૂલશે
 (function () {
-  let _adminTapCount = 0;
-  let _adminTapTimer = null;
+  let _taps = 0;
+  let _timer = null;
 
-  document.addEventListener("DOMContentLoaded", function () {
-    const footerEl = document.querySelector(".footer");
-    if (!footerEl) return;
+  document.addEventListener("click", function (e) {
+    const f = e.target.closest(".footer");
+    if (!f || e.target.closest("a")) return;
 
-    footerEl.addEventListener("click", function (e) {
-      // ઇમેઇલ લિંક પર ક્લિક થાય તો કાઉન્ટ ન થાય
-      if (e.target.closest("a")) return;
+    _taps++;
+    clearTimeout(_timer);
 
-      _adminTapCount++;
-      clearTimeout(_adminTapTimer);
-
-      if (_adminTapCount >= 5) {
-        _adminTapCount = 0;
-        const adminBtn = document.querySelector('#nav button[data-tab="4"]');
-        if (adminBtn) {
-          adminBtn.style.display = ""; // ફક્ત તમારા માટે બટન દેખાશે (જો જરૂર હોય તો)
-          adminBtn.click();            // અને સીધું Admin ટેબ ખૂલી જશે
-        }
-      } else {
-        // 2 સેકન્ડમાં 5 વાર ક્લિક ન થાય તો કાઉન્ટ ઝીરો થઈ જશે
-        _adminTapTimer = setTimeout(function () {
-          _adminTapCount = 0;
-        }, 2000);
-      }
-    });
+    if (_taps >= 5) {
+      _taps = 0;
+      const adminBtn = document.querySelector('#nav button[data-tab="4"]');
+      if (adminBtn) adminBtn.style.display = "";
+      state.tab = 4;
+      render();
+    } else {
+      _timer = setTimeout(function () {
+        _taps = 0;
+      }, 2500);
+    }
   });
 })();
+
