@@ -58,6 +58,22 @@
 </div>
 
 <div class="footer">My Daily Report © 2026 | Cloud: | <a href="mailto:sejomdr@gmail.com" style="color:inherit;text-decoration:none;font-weight:700">sejomdr@gmail.com</a></div>
+<!-- Firebase Compat SDK (Firestore માટે) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyC6FHHjKPH2KCVQU38KRTBUDz_bSN9leLI",
+    authDomain: "vidushi-ai-614cb.firebaseapp.com",
+    projectId: "vidushi-ai-614cb",
+    storageBucket: "vidushi-ai-614cb.firebasestorage.app",
+    messagingSenderId: "146312927144",
+    appId: "1:146312927144:web:91bfb8c430a2124d0e6f9d",
+    measurementId: "G-ZM9RS2J6SR"
+  };
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  window.fbDb = firebase.firestore();
+</script>
 
 <script src="script.js"></script>
   <footer style="text-align: center; margin: 20px 0; clear: both; display: block; position: relative; z-index: 9999;">
