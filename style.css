@@ -770,3 +770,4 @@ th,.log-table th,th.sticky-c1,th.sticky-c2,th.sticky-c3{background:var(--main)}
 .miss-row{display:flex;flex-wrap:wrap;gap:6px}
 .miss-row .cal-cell{width:42px;height:42px;min-height:0;border:1px solid #e0b64a;background:#fff;font-weight:700;font-size:14px;font-family:inherit}
 }
+@media screen{.section-head{background:var(--main) !important;color:#fff !important}}
