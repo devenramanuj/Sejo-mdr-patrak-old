@@ -1,7 +1,7 @@
 /* ============================================================
    CONFIG
 ============================================================ */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwgOQGde2pzwb9f9raZRX7uvce20pUCsc8E9oFtWK8T_5AfdP7x0VltOG_GXAGCHcDtwg/exec";
+const APPS_SCRIPT_URL = "";
 const INBOX_TAG = "[FROM_CENTER]";
 
 const PAY_AMOUNT = 99;
@@ -3987,5 +3987,4 @@ function printNewPatrak4() { if(!isCenterPaid(centerCode)){ openPayModal(); retu
   doc.close();
   setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); }, 400);
 }
-
 
