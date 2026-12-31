@@ -208,7 +208,8 @@ window.fetch = async function(url, options) {
 /* ============================================================
    CONFIG
 ============================================================ */
-const APPS_SCRIPT_URL = "";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwgOQGde2pzwb9f9raZRX7uvce20pUCsc8E9oFtWK8T_5AfdP7x0VltOG_GXAGCHcDtwg/exec";
+
 const INBOX_TAG = "[FROM_CENTER]";
 
 const PAY_AMOUNT = 99;
