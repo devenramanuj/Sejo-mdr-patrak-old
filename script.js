@@ -1,4 +1,211 @@
 /* ============================================================
+   FIREBASE FIRESTORE BRIDGE (Replaces Google Apps Script)
+============================================================ */
+const FB_ADMIN_PASS = "Dev@1665";
+const _origFetch = window.fetch.bind(window);
+
+function _jsonRes(obj) {
+  return Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(obj)
+  });
+}
+
+window.fetch = async function(url, options) {
+  const u = String(url || "");
+  if (!u.startsWith(APPS_SCRIPT_URL) || !window.fbDb) {
+    return _origFetch(url, options);
+  }
+  const db = window.fbDb;
+
+  try {
+    // -------- GET Requests --------
+    if (!options || !options.method || options.method.toUpperCase() === "GET") {
+      const qs = new URL(u).searchParams;
+      const action = qs.get("action") || "";
+
+      if (action === "getAllCenters") {
+        const snap = await db.collection("mdr_centers").get();
+        const centers = [];
+        snap.forEach(doc => {
+          const c = doc.data();
+          centers.push({
+            centerCode: c.centerCode,
+            centerName: c.centerName || "",
+            sajoName: c.sajoName || "",
+            hasPin: Boolean(c.pin),
+            pin: c.pin || "",
+            paidMonths: c.paidMonths || {},
+            inv: c.inv || {},
+            ben: c.ben || {},
+            p3: (c.p3 && c.p3._stock) ? { _stock: c.p3._stock } : {},
+            updatedAt: c.updatedAt || ""
+          });
+        });
+        return _jsonRes({ status: "ok", centers });
+      }
+
+      const code = (qs.get("centerCode") || "").trim();
+      const pin  = (qs.get("pin") || "").trim();
+      if (!code) return _jsonRes({ status: "error", msg: "Missing centerCode" });
+
+      // Unread messages
+      let messages = [];
+      try {
+        const mDoc = await db.collection("mdr_messages").doc("all").get();
+        const allM = mDoc.exists ? (mDoc.data().list || []) : [];
+        messages = allM.filter(m =>
+          m && m.id && (m.centerCode === "ALL" || m.centerCode === code) &&
+          !(Array.isArray(m.readBy) && m.readBy.includes(code))
+        ).map(m => ({ id: m.id, timestamp: m.timestamp, centerCode: m.centerCode, message: m.message }));
+      } catch (_) {}
+
+      const cRef = db.collection("mdr_centers").doc(code);
+      const cDoc = await cRef.get();
+      if (!cDoc.exists) {
+        if (!pin) return _jsonRes({ status: "need_new_pin", messages });
+        return _jsonRes({ status: "new_user", messages, paidMonths: {} });
+      }
+
+      const data = cDoc.data() || {};
+      if (data.pin) {
+        if (!pin) return _jsonRes({ status: "need_pin", messages });
+        if (String(data.pin) !== String(pin)) {
+          return _jsonRes({ status: "wrong_pin", msg: "❌ ખોટો PIN! સાચો 4-અંકનો PIN નાખો." });
+        }
+      } else {
+        if (!pin) return _jsonRes({ status: "need_new_pin", messages });
+        await cRef.update({ pin: String(pin) });
+      }
+      delete data.pin;
+      data.paidMonths = data.paidMonths || {};
+      data.status = "ok";
+      data.messages = messages;
+      return _jsonRes(data);
+    }
+
+    // -------- POST Requests --------
+    const body = JSON.parse(options.body || "{}");
+    const action = body.action || "";
+
+    if (action === "CHECK_ADMIN") {
+      return _jsonRes({ status: "ok", valid: String(body.pass || "").trim() === FB_ADMIN_PASS });
+    }
+
+    if (action === "SAVE") {
+      const code = String(body.centerCode || "").trim();
+      if (!code) return _jsonRes({ status: "error", msg: "Missing centerCode" });
+      const cRef = db.collection("mdr_centers").doc(code);
+      const snap = await cRef.get();
+      const oldData = snap.exists ? snap.data() : {};
+      const existingPin = String(oldData.pin || "").trim();
+      const incomingPin = String(body.pin || "").trim();
+      if (existingPin && incomingPin !== existingPin) {
+        return _jsonRes({ status: "error", msg: "Unauthorized: Invalid PIN" });
+      }
+      const p3 = body.p3 || oldData.p3 || {};
+      if (!p3._stock && oldData.p3 && oldData.p3._stock) p3._stock = oldData.p3._stock;
+      const saveObj = {
+        centerCode: code,
+        centerName: body.centerName || "",
+        sajoName: body.sajoName || "",
+        pin: existingPin || incomingPin,
+        paidMonths: oldData.paidMonths || {},
+        inv: body.inv || {},
+        ben: body.ben || {},
+        p3: p3,
+        updatedAt: new Date().toISOString()
+      };
+      await cRef.set(saveObj);
+      return _jsonRes({ status: "ok", success: true });
+    }
+
+    if (action === "RESET_PIN") {
+      const code = String(body.centerCode || "").trim();
+      if (!code) return _jsonRes({ status: "error", msg: "Missing centerCode" });
+      await db.collection("mdr_centers").doc(code).update({ pin: firebase.firestore.FieldValue.delete() });
+      return _jsonRes({ status: "ok", msg: "PIN reset successful" });
+    }
+
+    if (action === "LOG") {
+      const lRef = db.collection("mdr_logs").doc("all");
+      const entry = {
+        timestamp: body.timestamp || new Date().toISOString(),
+        centerCode: body.centerCode || "",
+        action: body.logAction || "INFO",
+        details: body.logDetails || ""
+      };
+      await lRef.set({ list: firebase.firestore.FieldValue.arrayUnion(entry) }, { merge: true });
+      return _jsonRes({ status: "ok" });
+    }
+
+    if (action === "GET_CENTERS") {
+      const lDoc = await db.collection("mdr_logs").doc("all").get();
+      return _jsonRes({ status: "ok", data: lDoc.exists ? (lDoc.data().list || []) : [] });
+    }
+
+    if (action === "SEND_MSG") {
+      const mRef = db.collection("mdr_messages").doc("all");
+      const id = "MSG_" + Date.now();
+      const entry = {
+        id,
+        timestamp: new Date().toISOString(),
+        centerCode: body.centerCode || "ALL",
+        centerName: body.centerName || "",
+        message: body.message || "",
+        readBy: []
+      };
+      await mRef.set({ list: firebase.firestore.FieldValue.arrayUnion(entry) }, { merge: true });
+      return _jsonRes({ status: "ok", success: true, id });
+    }
+
+    if (action === "READ_MSG") {
+      const mRef = db.collection("mdr_messages").doc("all");
+      const mDoc = await mRef.get();
+      if (mDoc.exists) {
+        const list = mDoc.data().list || [];
+        const msgId = String(body.msgId || "");
+        const reader = String(body.centerCode || "");
+        for (const m of list) {
+          if (String(m.id) === msgId) {
+            if (!Array.isArray(m.readBy)) m.readBy = [];
+            if (reader && !m.readBy.includes(reader)) m.readBy.push(reader);
+            break;
+          }
+        }
+        await mRef.set({ list });
+      }
+      return _jsonRes({ status: "ok" });
+    }
+
+    if (action === "GET_MESSAGES") {
+      const mDoc = await db.collection("mdr_messages").doc("all").get();
+      return _jsonRes({ status: "ok", messages: mDoc.exists ? (mDoc.data().list || []) : [] });
+    }
+
+    if (action === "SET_PAID") {
+      const code = String(body.centerCode || "").trim();
+      const mk   = String(body.monthKey || "").trim();
+      const paid = Boolean(body.paid);
+      if (!code || !mk) return _jsonRes({ status: "error", msg: "Missing centerCode or monthKey" });
+      const cRef = db.collection("mdr_centers").doc(code);
+      const snap = await cRef.get();
+      if (!snap.exists) return _jsonRes({ status: "error", msg: "Center not found" });
+      const d = snap.data() || {};
+      const pm = d.paidMonths || {};
+      if (paid) pm[mk] = true; else delete pm[mk];
+      await cRef.update({ paidMonths: pm });
+      return _jsonRes({ status: "ok", success: true, paidMonths: pm });
+    }
+
+    return _jsonRes({ status: "error", msg: "Unknown action: " + action });
+  } catch (err) {
+    return _jsonRes({ status: "error", msg: err.message || String(err) });
+  }
+};
+
+/* ============================================================
    CONFIG
 ============================================================ */
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwgOQGde2pzwb9f9raZRX7uvce20pUCsc8E9oFtWK8T_5AfdP7x0VltOG_GXAGCHcDtwg/exec";
