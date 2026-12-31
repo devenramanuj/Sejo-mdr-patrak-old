@@ -10,12 +10,6 @@ async function checkAdminPassword(inputPass) {
 }
 
 
-async function checkAdminPassword(inputPass) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(inputPass));
-  const hash = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
-  return hash === FB_ADMIN_HASH;
-}
- = "Dev@1665";
 const _origFetch = window.fetch.bind(window);
 
 function _jsonRes(obj) {
