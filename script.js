@@ -3347,7 +3347,10 @@ function render(){
     else if(state.tab===3) html=renderReportPage();
     else if(state.tab===5) html=renderBillPage();
     else if(state.tab===4) html=renderAdminPage();
-    if(state.tab!==-1) html = `<div class="home-bar no-print"><button data-home="-1">⬅️ મુખ્ય મેનૂ</button></div>` + html;
+    if(state.tab!==-1){
+  const back = `<div class="home-bar no-print"><button data-home="-1">⬅️ મુખ્ય મેનૂ</button></div>`;
+  html = back + html + back;
+}
     html += renderModal() + renderHelpModal() + renderPayModal();
     app.innerHTML = html;
     if(state.modal){
