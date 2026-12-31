@@ -98,8 +98,10 @@ window.fetch = async function(url, options) {
     const action = body.action || "";
 
     if (action === "CHECK_ADMIN") {
-      return _jsonRes({ status: "ok", valid: String(body.pass || "").trim() === FB_ADMIN_PASS });
-    }
+  const isValid = await checkAdminPassword(String(body.password || body.pass || ""));
+  return _jsonRes({ status: "ok", valid: isValid });
+}
+
 
     if (action === "SAVE") {
       const code = String(body.centerCode || "").trim();
